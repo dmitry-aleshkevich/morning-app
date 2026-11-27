@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Утро</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#0f0f10;--card:#1c1c1e;--tx:#f2f2f2;--dim:#8e8e93;--ac:#fb923c;--ok:#4ade80;--bad:#f87171}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px -apple-system,system-ui,sans-serif;min-height:100vh;padding:14px 14px calc(24px + env(safe-area-inset-bottom))}
+.h{display:flex;justify-content:space-between;align-items:baseline;opacity:.75;margin:4px 2px 12px;font-size:14px}
+.r{display:flex;justify-content:space-between;align-items:center;padding:9px 4px;border-bottom:1px solid #ffffff10}
+.r.d span{color:var(--dim);text-decoration:line-through}.r.d b.g{color:var(--ok)}.r.d b.o{color:var(--bad)}
+.r.f{color:var(--dim)}
+.c{background:var(--card);border-radius:20px;padding:18px 16px;margin:10px 0}
+.n{font-weight:600;font-size:18px}
+.t{font-size:64px;font-weight:700;margin:6px 0 10px;font-variant-numeric:tabular-nums;letter-spacing:-1px}
+.t.o{color:var(--bad)}
+.b{height:6px;background:#ffffff1f;border-radius:3px;overflow:hidden;margin-bottom:16px}
+.b i{display:block;height:100%;background:var(--ac);transition:width .5s linear}
+.k{display:flex;gap:10px}
+button{flex:1;padding:16px 0;border:0;border-radius:14px;font:600 17px inherit;background:#ffffff1f;color:var(--tx)}
+button.m{flex:2.2;background:var(--ac);color:#111}
+button:active{opacity:.7}button:disabled{opacity:.4}
+.big{width:100%;margin-top:18px}
+.msg{text-align:center;color:var(--dim);margin:60px 20px;line-height:1.5}
+.done{font-size:20px;font-weight:600;text-align:center;margin:14px 0 4px}
+.sub{text-align:center;color:var(--dim);margin-bottom:6px}
+.err{color:var(--bad);text-align:center;font-size:13px;min-height:18px;margin-top:8px}
+</style>
+</head>
+<body>
+<div id="app"><div class="msg">Загрузка…</div></div>
+<div id="err" class="err"></div>
+<script>
+var API = "https://grdmuoeqxdcovgmxahmv.supabase.co/functions/v1/morning-bot/app";
+var tg = window.Telegram && window.Telegram.WebApp;
+var D = null, offset = 0, busy = false;
+function $(i){return document.getElementById(i)}
+function F(s){s=Math.abs(Math.round(s));return Math.floor(s/60)+":"+("0"+s%60).slice(-2)}
+function esc(t){var d=document.createElement("div");d.textContent=t;return d.innerHTML}
+function call(op,i){
+  if(!tg||!tg.initData){return Promise.reject(new Error("noinit"))}
+  return fetch(API,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({initData:tg.initData,op:op,i:i})})
+    .then(function(r){return r.json().then(function(j){if(!r.ok||!j.ok)throw new Error(j.error||("http "+r.status));return j})});
+}
+function load(j){D=j;offset=j.serverNow-Date.now()/1000;$("err").textContent="";render()}
+function fail(e){
+  var m=e.message;
+  if(m==="noinit"){$("app").innerHTML='<div class="msg">Открой это из Telegram: кнопка «Открыть» в боте.</div>'}
+  else if(m==="forbidden"){$("app").innerHTML='<div class="msg">Нет доступа.</div>'}
+  else $("err").textContent="Нет связи, пробую снова…";
+}
+function act(op){
+  if(busy)return;busy=true;
+  if(tg&&tg.HapticFeedback)tg.HapticFeedback.impactOccurred("light");
+  call(op,D&&D.state?D.state.i:0).then(load,fail).then(function(){busy=false});
+}
+function render(){
+  if(!D)return;
+  var h="";
+  if(D.none){
+    $("app").innerHTML='<div class="msg">Утро ещё не начато.</div><button class="big m" data-op="start">Начать утро</button>';return}
+  var s=D.state,T=D.tasks,n=T.length,now=Date.now()/1000+offset;
+  h+='<div class="h"><span>Утро · '+esc(D.title)+'</span><span>'+Math.min(s.i,n)+'/'+n+'</span></div>';
+  T.forEach(function(t,k){
+    if(k<s.i){var a=s.a[k]||0;h+='<div class="r d"><span>'+esc(t.n)+'</span><b class="'+(a<=t.m*60?"g":"o")+'">'+F(a)+'</b></div>'}
+    else if(k==s.i&&!s.f){
+      var tot=t.m*60+s.x,rem=tot-(now-s.s),ov=rem<0,p=Math.max(0,Math.min(100,100*(now-s.s)/tot));
+      h+='<div class="c"><div class="n">'+esc(t.n)+'</div><div class="t'+(ov?" o":"")+'">'+(ov?"+":"")+F(rem)+'</div><div class="b"><i style="width:'+p+'%"></i></div>'
+       +'<div class="k"><button class="m" data-op="n">Готово</button><button data-op="p1">+1</button><button data-op="p5">+5</button></div></div>'}
+    else h+='<div class="r f"><span>'+esc(t.n)+'</span><span>'+t.m+' мин</span></div>'});
+  if(s.f){var tt=0,pl=0;s.a.forEach(function(v){tt+=v});T.forEach(function(t){pl+=t.m*60});
+    var d=tt-pl;h+='<div class="done">Утро готово ✓ '+F(tt)+'</div><div class="sub">на '+F(d)+(d<=0?" быстрее":" дольше")+' плана</div>'
+     +'<button class="big m" data-op="restart">Начать заново</button>'}
+  $("app").innerHTML=h;
+}
+$("app").addEventListener("click",function(ev){var o=ev.target.getAttribute&&ev.target.getAttribute("data-op");if(o)act(o)});
+function poll(){if(!busy&&!document.hidden)call("get").then(load,fail)}
+if(tg){tg.ready();tg.expand();if(tg.setHeaderColor)try{tg.setHeaderColor("#0f0f10");tg.setBackgroundColor("#0f0f10")}catch(e){}}
+call("get").then(load,fail);
+setInterval(render,1000);setInterval(poll,10000);
+document.addEventListener("visibilitychange",poll);
+</script>
+</body>
+</html>
