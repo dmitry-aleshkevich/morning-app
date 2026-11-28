@@ -77,19 +77,20 @@ function render(){
      +'<button class="big alt" data-op="evening">Начать вечер</button>'
      +list("Утро сегодня",L.morning)+list("Вечер сегодня",L.evening)+list("План дня",L.plan);
     $("app").innerHTML=h;return}
-  var s=D.state,T=D.tasks,n=T.length,now=Date.now()/1000+offset,ev=D.kind==="evening",what=ev?"Вечер":"Утро",done=D.done||[];
-  h+='<div class="h"><span>'+what+(D.title?' · '+esc(D.title):'')+'</span><span>'+Math.min(s.i,n)+'/'+n+'</span></div>';
+  var s=D.state,T=D.tasks,n=T.length,now=s.p||Date.now()/1000+offset,ev=D.kind==="evening",what=ev?"Вечер":"Утро",done=D.done||[];
+  h+='<div class="h"><span>'+what+(D.title?' · '+esc(D.title):'')+'</span><span>'+T.filter(function(t,k){return s.a[k]!=null||((s.f||k!==s.i)&&done.indexOf(k)>=0)}).length+'/'+n+'</span></div>';
   T.forEach(function(t,k){
     var life=done.indexOf(k)>=0;
-    if(k<s.i){var a=s.a[k]||0;h+='<div class="r d"><span>'+esc(t.n)+'</span><b class="'+(!t.m||a<=t.m*60?"g":"o")+'">'+F(a)+'</b></div>'}
+    var a=s.a[k];
+    if(a!=null&&(k!==s.i||s.f)){h+='<div class="r d"><span>'+esc(t.n)+'</span><b class="'+(!t.m||a<=t.m*60?"g":"o")+'">'+F(a)+'</b></div>'}
     else if(k==s.i&&!s.f){
-      var timed=t.m>0||s.x>0,tot=t.m*60+s.x,rem=timed?tot-(now-s.s):now-s.s,ov=timed&&rem<0,p=Math.max(0,Math.min(100,100*(now-s.s)/tot));
-      h+='<div class="c"><div class="n">'+(life?"<s>"+esc(t.n)+"</s> ✓":esc(t.n))+'</div><div class="t'+(ov?" o":"")+'">'+(ov?"+":"")+F(rem)+'</div>'
+      var tot=t.m*60+s.x,timed=tot>0,rem=timed?tot-(now-s.s):now-s.s,ov=timed&&rem<0,p=Math.max(0,Math.min(100,100*(now-s.s)/tot));
+      h+='<div class="c"><div class="n">'+(life?"<s>"+esc(t.n)+"</s> ✓":esc(t.n))+(s.p?' · пауза':'')+'</div><div class="t'+(ov?" o":"")+'">'+(ov?"+":"")+F(rem)+'</div>'
        +(timed?'<div class="b"><i style="width:'+p+'%"></i></div>':'')
        +'<div class="k"><button class="m" data-op="n">Готово</button>'+(timed?'<button data-op="p1">+1</button><button data-op="p5">+5</button>':'')+'</div></div>'}
     else if(life)h+='<div class="r d"><span>'+esc(t.n)+'</span><b class="g">✓</b></div>';
     else h+='<div class="r f"><span>'+esc(t.n)+'</span><em>'+(t.m?t.m+' мин':'')+'</em></div>'});
-  if(s.f){var tt=0,tm=0,pl=0;s.a.forEach(function(v,k){tt+=v;if(T[k]&&T[k].m)tm+=v});T.forEach(function(t){pl+=t.m*60});
+  if(s.f){var tt=0,tm=0,pl=0;s.a.forEach(function(v,k){if(v==null)return;tt+=v;if(T[k]&&T[k].m){tm+=v;pl+=T[k].m*60}});
     var d=tm-pl;h+='<div class="done">'+what+(ev?" готов":" готово")+' ✓ '+F(tt)+'</div>'
      +(pl?'<div class="sub">на '+F(d)+(d<=0?" быстрее":" дольше")+' плана</div>':'')
      +'<button class="big m" data-op="restart">Начать заново</button>'
